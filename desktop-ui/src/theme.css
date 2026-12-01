@@ -1,0 +1,117 @@
+/* Même identité que l'interface Tkinter (secsuite/ui/theme.py), contrastes WCAG AA déjà vérifiés là-bas. */
+:root {
+  --bg: #0f1420;
+  --sidebar: #0a0e17;
+  --surface: #161c2a;
+  --surface-2: #1e2536;
+  --border: #283146;
+  --text: #e7eaf1;
+  --muted: #8b94a8;
+  --accent: #6887fa;
+  --accent-bg: #4167f9;
+  --accent-hover: #2f58f8;
+  --ok: #2fbf71;
+  --warn: #f2a33a;
+  --danger: #f05e5c;
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.app { display: flex; height: 100vh; }
+
+.sidebar {
+  width: 232px; flex: none; background: var(--sidebar); display: flex; flex-direction: column; padding: 20px 0 14px;
+}
+.brand { padding: 0 18px 18px; }
+.brand strong { display: block; font-size: 15px; letter-spacing: .02em; }
+.brand span { color: var(--muted); font-size: 12px; }
+
+.nav { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; }
+.nav button {
+  width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid transparent;
+  color: var(--muted); font: inherit; padding: 10px 18px; cursor: pointer; display: flex; justify-content: space-between;
+}
+.nav button:hover:not(:disabled) { color: var(--text); background: var(--surface); }
+.nav button[aria-current="page"] { color: var(--text); border-left-color: var(--accent); background: var(--surface); }
+.nav button:disabled { cursor: default; opacity: .55; }
+.nav .soon { font-size: 11px; }
+.nav button:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.foot { padding: 0 18px; color: var(--muted); font-size: 11px; }
+
+main { flex: 1; overflow-y: auto; padding: 26px 32px; }
+h1 { font-size: 26px; margin: 0; }
+.subtitle { color: var(--muted); margin: 4px 0 18px; }
+
+.card { background: var(--surface); border-radius: 8px; padding: 18px; margin-bottom: 14px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; gap: 12px; }
+.muted { color: var(--muted); }
+
+.pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.pill.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, var(--surface)); }
+.pill.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, var(--surface)); }
+.pill.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, var(--surface)); }
+.pill.info, .pill.off { color: var(--muted); background: var(--surface-2); }
+
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 12px 0 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-family: Consolas, monospace; font-size: 13px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.actions code { background: var(--surface-2); padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+
+.btn {
+  background: var(--accent-bg); color: #fff; border: 0; border-radius: 6px; padding: 9px 16px;
+  font: inherit; font-weight: 600; cursor: pointer; margin-top: 14px;
+}
+.btn:hover { background: var(--accent-hover); }
+/* Barre native (pas de style en ligne : CSP sans 'unsafe-inline') */
+progress.progress { width: 100%; height: 6px; margin-top: 10px; border: 0; border-radius: 3px; background: var(--surface-2); }
+progress.progress::-webkit-progress-bar { background: var(--surface-2); border-radius: 3px; }
+progress.progress::-webkit-progress-value { background: var(--accent); border-radius: 3px; }
+
+/* --- Guides : schéma 3D des composants + liste / fiche --------------------------------------- */
+.guide-wrap { display: flex; gap: 14px; align-items: stretch; min-height: 560px; }
+.guide-stage { flex: 1 1 60%; position: relative; padding: 0; overflow: hidden; min-width: 420px; }
+.guide-canvas { display: block; width: 100%; height: 100%; min-height: 560px; }
+.guide-canvas.picking { cursor: pointer; }
+
+.seg {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 1; display: inline-flex;
+  background: color-mix(in srgb, var(--surface-2) 88%, transparent); border: 1px solid var(--border); border-radius: 999px; overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0,0,0,.35);
+}
+.seg button { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 600; padding: 6px 16px; cursor: pointer; }
+.seg button.on { background: var(--accent-bg); color: #fff; }
+.seg button:not(.on):hover { color: var(--text); background: var(--surface); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.guide-side { flex: 1 1 40%; max-width: 440px; overflow-y: auto; }
+.guide-list { list-style: none; margin: 0; padding: 0; }
+.guide-list button {
+  width: 100%; text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text); font: inherit; font-weight: 600; padding: 11px 14px; margin-bottom: 8px; cursor: pointer;
+}
+.guide-list button:hover, .guide-list button.hot { border-color: var(--accent); background: var(--surface); }
+.guide-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.guide-detail h2 { font-size: 18px; margin: 10px 0 6px; }
+.link-back { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
+.link-back:hover { color: var(--accent-hover); }
+.guide-block { margin-top: 14px; }
+.guide-block h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); margin: 0 0 6px; }
+.guide-block ul { margin: 0; padding-left: 18px; }
+.guide-block li { margin: 4px 0; }
+.guide-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.guide-table th, .guide-table td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.guide-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+.guide-table td:first-child { font-weight: 600; }
+
+@media (max-width: 980px) { .guide-wrap { flex-direction: column; } .guide-side { max-width: none; } }
+
+.hint { color: var(--muted); font-size: 13px; margin: -8px 0 16px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 6px 6px 0; }

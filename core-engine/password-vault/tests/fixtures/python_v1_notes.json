@@ -1,0 +1,16 @@
+{
+  "format": "secsuite-vault",
+  "version": 1,
+  "kdf": {
+    "name": "argon2id",
+    "iterations": 1,
+    "memory_cost": 8192,
+    "lanes": 1,
+    "salt": "gK6bYXXRs+bmSfKv/ubDPQ=="
+  },
+  "cipher": {
+    "name": "aes-256-gcm"
+  },
+  "nonce": "4LEEHdNQNNZ42Q6R",
+  "ciphertext": "BsybQQKqz/x6qSgMekjg8+t6nIG+FlyH6GSjuiB1QoPOC6nCWsABYIlJ+jT7qrgtwBRuYBQZ6bTb/W9+fU9bWOVlAoLONN1RodsAaeE3Gkx2yfpNuoa7zJGYRr080vpkrYwDP3T+EDR/4BJwjeo8u8xpT2qVZzCLVzpitWY86YM/dZ9qseaWO+eF6Co+Mt9i39ArOVSsaj074IukTQfxzYwrTKlOdU//bhBOss04CIhIkud9aYV7FkvTftqNiunHYet7gzGifLa/3wWUw8VePOisTudR0sSri+0MVNhpHTRBGSA2Bwvq81mjtJVmoZeumGSeWZBmiBiGNHSJwbazI7CMl2jitY6+ezR3SdQ7P5WI2Bey7HUxMbKymLvcvWhGTWMaoDTNsiOCuC3MPEFkxOM5PRgdEKZ8rl6qhN4Vf5hn7mzmgPwsdcf8nGGph5qy5h213eAXzFd4p8KN+5eRkOzgx7GDiACjA5l2XzcDKtllVH6wQwGRGlu9+vihup1YI2qQWbRLRMSHzr2qIWSyhFZ2Y/kfXyhnYrwAOwHQW2fzdQNZersp3eblfVgSAOeBOeETMpeySUjKHZGEfw0DzBil6vtyV+lkaF8WABLjXkkLdt7NyLOjDTYc+XgtEw8fd2UIG0iBaygv+jS77B9v1XiMyTZmoA=="
+}

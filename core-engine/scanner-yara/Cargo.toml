@@ -1,0 +1,23 @@
+[package]
+name = "scanner_yara"
+description = "Moteur d'analyse : whitelist, exclusions, cache de verdicts, signatures SHA-256, YARA (optionnel)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Moteur YARA natif (yara-x, pur Rust). Lourd à compiler : désactivé par défaut, les tests utilisent un moteur factice.
+yara = ["dep:yara-x"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+yara-x = { version = "1", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security"] }
+
+[dev-dependencies]
+tempfile = "3"

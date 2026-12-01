@@ -1,0 +1,5 @@
+cryptography>=44      # Argon2id + AES-256-GCM (obligatoire)
+psutil>=7             # Mon PC : capteurs, processus (obligatoire pour cette page)
+pillow>=10            # logos dans le coffre-fort (optionnel)
+yara-python>=4.5      # moteur de règles YARA (optionnel mais recommandé)
+pystray>=0.19        # icône de la zone de notification / arrière-plan (optionnel)

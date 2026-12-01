@@ -1,0 +1,16 @@
+{
+  "format": "secsuite-vault",
+  "version": 1,
+  "kdf": {
+    "name": "argon2id",
+    "iterations": 1,
+    "memory_cost": 8192,
+    "lanes": 1,
+    "salt": "XLAXyV49YPB8DEo+qVH0wA=="
+  },
+  "cipher": {
+    "name": "aes-256-gcm"
+  },
+  "nonce": "ieIUX8sESlVcF+C3",
+  "ciphertext": "SQ9vJqX7Vwa+3rsEbAqKcS+6xa6NFkd8DWKpv1T7VyGaUWszceCXcZ1QQyzU328Zp2bR9VqvSLm7hzqMZeEKs0/492Ipcx3uutPAIEYR9fRgif1dsIF06/ylj0xIKMLqS6cD/6tcNywYNmvmAD7/7to1lgREpVLshgmWI6BCe2ISKDdrKslnF138zwgEFg5fPOy5F37xMCpkyquzS9rPLKAR/aQ6C6ZVh98hYko8cnujjU0OElqmMsSnK1B0Wx1sFav3EX8="
+}

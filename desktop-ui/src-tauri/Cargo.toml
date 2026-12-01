@@ -1,0 +1,29 @@
+[package]
+name = "secsuite-desktop"
+version = "0.1.0"
+description = "Interface Tauri de la Security Suite AIO (sans privilèges ; parle au core-engine par IPC)"
+edition = "2024"
+license = "Proprietary"
+
+[lib]
+name = "secsuite_desktop_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Même canal sécurisé que le prototype Python : vérification du serveur, trames, liste blanche
+ipc = { path = "../../core-engine/ipc" }
+
+[dev-dependencies]
+scanner_yara = { path = "../../core-engine/scanner-yara" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

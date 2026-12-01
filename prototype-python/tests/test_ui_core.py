@@ -1,0 +1,111 @@
+"""Logique d'interface sans fenêtre : contraste du thème, centre de notifications, état de protection."""
+
+import unittest
+
+from secsuite.ui import theme as T
+from secsuite.ui.notify import DEDUP_S, HISTORY, NotificationCenter, route
+from secsuite.ui.status import Facts, evaluate
+
+
+def _lum(h):
+    h = h.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def contrast(a, b):
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+class ThemeContrastTests(unittest.TestCase):
+    """WCAG AA (4,5:1) : texte normal de 9-10 pt, donc pas d'assouplissement « grand texte »."""
+
+    def test_text_colors_on_every_surface(self):
+        for fg in ("TEXT", "MUTED", "ACCENT", "OK", "WARN", "DANGER"):
+            for bg in ("BG", "SIDEBAR", "SURFACE", "SURFACE_2"):
+                with self.subTest(fg=fg, bg=bg):
+                    self.assertGreaterEqual(contrast(getattr(T, fg), getattr(T, bg)), 4.5)
+
+    def test_button_labels_including_hover(self):
+        for bg in (T.ACCENT_BG, T.ACCENT_HOVER, T.START_BG, T.START_HOVER, T.STOP_BG, T.STOP_HOVER):
+            with self.subTest(bg=bg):
+                self.assertGreaterEqual(contrast("#ffffff", bg), 4.5)
+        self.assertGreaterEqual(contrast(T.DANGER, T.DANGER_SOFT_BG), 4.5)
+
+    def test_hover_darkens_instead_of_lightening(self):
+        for base, hover in ((T.ACCENT_BG, T.ACCENT_HOVER), (T.START_BG, T.START_HOVER), (T.STOP_BG, T.STOP_HOVER)):
+            self.assertLess(_lum(hover), _lum(base))
+
+
+class NotificationTests(unittest.TestCase):
+    def setUp(self):
+        self.t = [0.0]
+        self.nc = NotificationCenter(clock=lambda: self.t[0])
+
+    def test_duplicates_within_window_are_merged(self):
+        self.assertTrue(self.nc.push("Attaque", "danger"))
+        self.t[0] = DEDUP_S - 1
+        self.assertFalse(self.nc.push("Attaque", "danger"))
+        self.assertEqual(len(self.nc.items), 1)
+        self.assertEqual(self.nc.items[0].count, 2)
+        self.t[0] += DEDUP_S + 1
+        self.assertTrue(self.nc.push("Attaque", "danger"))
+        self.assertEqual(len(self.nc.items), 2)
+
+    def test_history_is_bounded_and_unread_tracked(self):
+        for i in range(HISTORY + 20):
+            self.t[0] += DEDUP_S + 1
+            self.nc.push(f"m{i}", "warn")
+        self.assertEqual(len(self.nc.items), HISTORY)
+        self.assertEqual(self.nc.items[0].message, f"m{HISTORY + 19}")   # le plus récent en tête
+        self.nc.push("grave", "danger")
+        self.assertEqual(self.nc.worst_unread, "danger")
+        self.nc.mark_read()
+        self.assertEqual(self.nc.unread, 0)
+        self.assertIsNone(self.nc.worst_unread)
+
+    def test_routing(self):
+        # fenêtre cachée : les alertes partent dans Windows, les confirmations banales non
+        self.assertTrue(route("danger", False).system)
+        self.assertFalse(route("ok", False).system)
+        self.assertFalse(route("ok", False).toast)
+        # fenêtre visible : toast ; Windows seulement pour une alerte marquée « system »
+        r = route("warn", True)
+        self.assertEqual((r.toast, r.system), (True, False))
+        self.assertTrue(route("danger", True, system=True).system)
+        self.assertFalse(route("info", True, system=True).system)
+        self.assertTrue(route("info", False, system=True).system)
+        self.assertFalse(route("ok", True).record)     # « Copié » n'encombre pas l'historique
+        self.assertTrue(route("info", True).record)
+
+
+class StatusTests(unittest.TestCase):
+    def test_all_good(self):
+        st = evaluate(Facts(vpn="Proton", killswitch="active", killswitch_mode="vpn"))
+        self.assertEqual(st.level, "ok")
+        self.assertTrue(any("Proton" in t for _, t in st.lines))
+
+    def test_worst_wins_and_is_listed_first(self):
+        st = evaluate(Facts(vpn="Proton", threats=2))
+        self.assertEqual(st.level, "danger")
+        self.assertEqual(st.lines[0][0], "danger")
+
+    def test_tripped_guard_public_network_and_busy_killswitch(self):
+        self.assertEqual(evaluate(Facts(guard="tripped")).level, "danger")
+        self.assertEqual(evaluate(Facts(public_network=True)).level, "warn")
+        self.assertEqual(evaluate(Facts(public_network=True, vpn="X")).level, "ok")
+        busy = evaluate(Facts(killswitch="activating"))
+        self.assertEqual(busy.level, "info")     # une opération en cours n'est jamais un avertissement
+        self.assertEqual(evaluate(Facts(killswitch="interrupted")).level, "warn")
+        self.assertEqual(evaluate(Facts(threat_monitor=False)).level, "warn")
+
+    def test_tooltip_fits_windows_limit(self):
+        st = evaluate(Facts(threats=3, guard="tripped", public_network=True, threat_monitor=False, unread_danger=4))
+        self.assertLessEqual(len(st.tooltip), 127)
+        self.assertTrue(st.tooltip.startswith("Security Suite AIO"))
+
+
+if __name__ == "__main__":
+    unittest.main()

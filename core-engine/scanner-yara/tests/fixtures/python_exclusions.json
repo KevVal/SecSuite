@@ -1,0 +1,13 @@
+{
+  "folders": [
+    "c:\\jeux",
+    "d:\\vms"
+  ],
+  "patterns": [
+    "*.[ch]",
+    "*.vhdx",
+    "*\\node_modules\\*",
+    "Thumbs.db",
+    "rapport-??.txt"
+  ]
+}

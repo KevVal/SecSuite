@@ -1,0 +1,51 @@
+# === Secrets / données sensibles (NE JAMAIS versionner) ===
+.env
+.env.local
+*.pem
+*.key
+*.pfx
+*token*
+*secret*
+# Profils VPN (contiennent une clé privée WireGuard / des identifiants)
+vpn/
+*.ovpn
+*.conf
+# Données utilisateur (coffre, 2FA, préférences… vivent dans %APPDATA%, jamais ici)
+*.dat
+vault.json
+twofa.json
+whitelist.json
+scan-exclusions.json
+scan-cache.json
+_archive/legacy-data/
+# Doc interne de dev (cahier des charges destiné à Claude Code) + ancien code obsolète : jamais publiés
+CLAUDE.md
+_archive/
+
+# === Binaires / artefacts de build (vont dans les Releases, pas le source) ===
+*.exe
+tor/
+build/
+dist/
+releases/
+*.spec.bak
+
+# === Python ===
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# === Rust / Node / Tauri ===
+target/
+node_modules/
+*.tsbuildinfo
+
+# === IDE / OS ===
+.vscode/settings.json
+.idea/
+Thumbs.db
+.DS_Store

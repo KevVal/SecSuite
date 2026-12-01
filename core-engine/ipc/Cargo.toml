@@ -1,0 +1,30 @@
+[package]
+name = "ipc"
+description = "Canal IPC sécurisé desktop-ui ↔ core-engine : Named Pipe avec ACL, trames JSON, liste blanche d'actions"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "secsuite-core"
+path = "src/bin/secsuite-core.rs"
+
+[dependencies]
+platform = { path = "../platform" }
+scanner_yara = { path = "../scanner-yara" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_IO",
+  "Win32_System_Pipes",
+  "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+tempfile = "3"

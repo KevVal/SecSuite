@@ -1,0 +1,30 @@
+[
+ [
+  "C:\\Program Files\\App\\A.EXE",
+  "c:\\program files\\app\\a.exe"
+ ],
+ [
+  "C:/Program Files/App/a.exe",
+  "c:\\program files\\app\\a.exe"
+ ],
+ [
+  "C:\\a\\b\\..\\c\\.\\d.txt",
+  "c:\\a\\c\\d.txt"
+ ],
+ [
+  "D:\\\\double\\\\\\\\sep",
+  "d:\\double\\sep"
+ ],
+ [
+  "C:\\Été\\Ñandú.TXT",
+  "c:\\été\\ñandú.txt"
+ ],
+ [
+  "\\\\serveur\\partage\\Fichier.DOC",
+  "\\\\serveur\\partage\\fichier.doc"
+ ],
+ [
+  "C:\\",
+  "c:\\"
+ ]
+]

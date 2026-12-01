@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# Tauri / Rust
+src-tauri/target/
+# Projets natifs générés par la CLI Tauri (tauri android/ios init)
+src-tauri/gen/

@@ -1,0 +1,10 @@
+{
+  "sha256": [
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "paths": [
+    "c:\\outils\\scan.exe",
+    "c:\\program files\\\u00e9diteur\\app.exe"
+  ]
+}
