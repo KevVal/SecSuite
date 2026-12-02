@@ -19,6 +19,7 @@ from ...system import is_admin
 from ...i18n import tr
 from .. import theme as T
 from ..state import RULES_DIR
+from ..risk import risk_confirm
 from ..widgets import Card, Dialog, alert, confirm, label, page_header
 
 
@@ -94,6 +95,13 @@ class ScanPage(tk.Frame):
         ttk.Checkbutton(vt_row, text=tr("Tout relire (ignorer le cache)"), variable=self.ignore_cache,
                         style="Bg.TCheckbutton").pack(side="right", padx=12)
 
+        usb_row = tk.Frame(self, bg=T.BG)
+        usb_row.pack(fill="x", pady=(8, 0))
+        self.removable_watch = tk.BooleanVar(value=self.app.state.prefs.get("removable_autoscan", True))
+        ttk.Checkbutton(usb_row, text=tr("Surveiller les périphériques USB et les analyser à l'insertion"),
+                        variable=self.removable_watch, command=self._toggle_removable,
+                        style="Bg.TCheckbutton").pack(side="left")
+
         # --- Progression ---------------------------------------------------
         prog = Card(self, padding=18)
         prog.pack(fill="x", pady=(14, 0))
@@ -164,6 +172,18 @@ class ScanPage(tk.Frame):
         from ..deep_report import pick_and_analyze
         pick_and_analyze(self, self.app)
 
+    def _toggle_removable(self):
+        want = bool(self.removable_watch.get())
+        if not risk_confirm(self, self.app, "removable_autoscan", "on" if want else "off"):
+            self.removable_watch.set(not want)   # annulé : on remet l'état précédent
+            return
+        self.app.set_removable_watch(want)
+
+    def start_drive(self, drive_root: str):
+        """Analyse d'un disque amovible (déclenchée à l'insertion d'une clé USB)."""
+        self._scheduled = None
+        self._start("périphérique", [Path(drive_root)], None, use_vt=False)
+
     def start_scheduled(self, sched):
         """Analyse complète lancée par le planificateur : disques choisis (ou tous les disques fixes)."""
         from ...system import drives as drives_mod
@@ -186,6 +206,7 @@ class ScanPage(tk.Frame):
         self.prog_title.configure(text={"rapide": tr("Analyse rapide en cours…"),
                                         "dossier": tr("Analyse du dossier en cours…"),
                                         "fichier": tr("Analyse du fichier en cours…"),
+                                        "périphérique": tr("Analyse du périphérique en cours…"),
                                         "complète": tr("Analyse complète en cours…")}.get(kind, kind), fg=T.TEXT)
         self.current.configure(text=tr("Recherche des fichiers…"))
         self.counters.configure(text="")

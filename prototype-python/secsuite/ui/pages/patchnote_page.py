@@ -198,6 +198,19 @@ CHANGELOG = [
          "Publication GitHub : « Déployer » peut téléverser automatiquement la mise à jour sur une release GitHub "
          "(dépôt dans settings.py, jeton local côté auteur) ; toutes les installations la reçoivent.",
      ]},
+    {"version": "0.17", "title": "Intégrité système, Zéro Confiance, surveillance USB et Santé de la suite",
+     "add": [
+         "Moniteur d'intégrité système (FIM) : établit une référence des points de persistance de Windows "
+         "(démarrage automatique, Winlogon, détournement d'exécutable IFEO, fichier hosts) et signale toute "
+         "altération silencieuse. Lecture seule : rien n'est modifié.",
+         "Mode Zéro Confiance (Default-Deny) : n'autorise que les programmes de confiance (liste d'autorisation, "
+         "dossiers système, binaires signés) ; tout autre nouveau programme est signalé et peut être terminé. "
+         "Un testeur indique la décision pour un exécutable sans l'exécuter.",
+         "Surveillance des périphériques USB : à l'insertion d'une clé ou d'une carte mémoire, son contenu est "
+         "analysé automatiquement (activée par défaut, lecture seule du périphérique).",
+         "Page « Santé de la suite » : vue d'ensemble de l'état des protections et des composants externes "
+         "requis (Npcap, YARA, clés API…), avec un accès direct à la page pour corriger chaque point.",
+     ]},
 ]
 
 

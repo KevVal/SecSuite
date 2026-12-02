@@ -41,19 +41,23 @@ class RealtimeVerdict:
     verdict: str                             # valeur de Verdict
     severity: str = "info"
     reasons: list[str] = field(default_factory=list)
+    denied: bool = False                     # refusé par le mode Default-Deny (« Zéro Confiance »)
 
     @property
     def alerting(self) -> bool:
+        if self.denied:
+            return True
         return _SEVERITY.get(Verdict(self.verdict), ("info", False))[1]
 
 
 # scan_image(path) -> ScanResult ; capabilities(path) -> liste de raisons (heuristiques PE), peut être None
 ScanFn = Callable[[str], ScanResult]
 CapFn = Callable[[str], "list[str]"]
+# policy_check(event) -> objet à attribut `.allowed` (et `.reason`), ou None si le mode est inactif.
+PolicyFn = Callable[[ProcEvent], object]
 
 
-def classify(event: ProcEvent, scan_image: ScanFn, capabilities: CapFn | None = None) -> RealtimeVerdict:
-    """Analyse l'image d'un nouveau processus et renvoie un verdict + raisons."""
+def _malware_verdict(event: ProcEvent, scan_image: ScanFn, capabilities: CapFn | None) -> RealtimeVerdict:
     if not event.image:
         return RealtimeVerdict(event, Verdict.UNKNOWN.value, "low", ["chemin du processus inconnu"])
     try:
@@ -71,6 +75,25 @@ def classify(event: ProcEvent, scan_image: ScanFn, capabilities: CapFn | None = 
         if len(caps) >= 2:                   # faisceau de capacités à risque → suspect
             return RealtimeVerdict(event, Verdict.SUSPICIOUS.value, "medium", reasons)
     return RealtimeVerdict(event, res.verdict.value, sev, reasons)
+
+
+def classify(event: ProcEvent, scan_image: ScanFn, capabilities: CapFn | None = None,
+             policy_check: PolicyFn | None = None) -> RealtimeVerdict:
+    """Analyse l'image d'un nouveau processus → verdict + raisons. Si `policy_check` est fourni et refuse le
+    binaire (mode Zéro Confiance), le verdict est marqué `denied` (alerte), sans changer le verdict antivirus."""
+    rv = _malware_verdict(event, scan_image, capabilities)
+    if policy_check is not None:
+        try:
+            decision = policy_check(event)
+        except Exception:  # noqa: BLE001 — une erreur de politique ne doit jamais tuer la surveillance
+            decision = None
+        if decision is not None and not getattr(decision, "allowed", True):
+            rv.denied = True
+            reason = getattr(decision, "reason", "") or "non autorisé"
+            rv.reasons = [f"Zéro Confiance : {reason}"] + rv.reasons
+            if rv.severity in ("info", "low"):
+                rv.severity = "medium"
+    return rv
 
 
 class RealtimeMonitor:

@@ -36,6 +36,23 @@ RISKS = {
                          "charge CPU est possible au lancement de nombreux programmes.", ""),
     ("realtime", "off"): ("Désactiver la protection temps réel", "low",
                           "Les nouveaux programmes ne seront plus analysés automatiquement à leur démarrage.", ""),
+    ("default_deny", "on"): ("Activer le mode Zéro Confiance", "medium",
+                             "Seuls les programmes de confiance seront autorisés : whitelist (chemin ou empreinte), "
+                             "dossiers système Windows, et binaires signés (options). Tout autre nouveau programme "
+                             "sera signalé comme refusé et vous pourrez le terminer à son démarrage. Sans le pilote "
+                             "noyau (Phase 4), l'exécution n'est pas bloquée au niveau système. Si votre liste "
+                             "d'autorisation est incomplète, des logiciels légitimes peuvent être signalés : "
+                             "complétez-la d'abord. La protection temps réel doit être active pour l'appliquer.", ""),
+    ("removable_autoscan", "on"): ("Surveiller les périphériques USB", "low",
+                                   "À chaque insertion d'une clé USB ou d'une carte mémoire, son contenu sera "
+                                   "analysé automatiquement à la recherche de menaces. L'analyse reste locale et "
+                                   "ne modifie rien sur le périphérique.", ""),
+    ("removable_autoscan", "off"): ("Ne plus surveiller les périphériques USB", "low",
+                                    "Les clés USB et cartes mémoire insérées ne seront plus analysées "
+                                    "automatiquement. Vous pourrez toujours les analyser manuellement.", ""),
+    ("default_deny", "off"): ("Désactiver le mode Zéro Confiance", "low",
+                              "Les programmes non autorisés ne seront plus signalés par la politique Zéro Confiance. "
+                              "L'analyse antivirus en temps réel continue si elle est active.", ""),
     ("scan_schedule", "on"): ("Activer les analyses planifiées", "low",
                               "Des analyses antivirus se lanceront automatiquement selon la fréquence et l'heure "
                               "choisies. En mode « détection d'inactivité », l'analyse attend que le PC soit "

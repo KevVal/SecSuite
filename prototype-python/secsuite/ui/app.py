@@ -32,6 +32,9 @@ from .pages.schedule_page import SchedulePage, FREQ_LABELS as _FREQ_LABELS
 from .pages.history_page import HistoryPage
 from .pages.twofa_page import TwoFAPage
 from .pages.realtime_page import RealtimePage
+from .pages.fim_page import FimPage
+from .pages.defaultdeny_page import DefaultDenyPage
+from .pages.health_page import HealthPage
 from .pages.updates_page import UpdatesPage
 from .pages.vault_page import VaultPage
 from .pages.web_page import WebPage
@@ -57,9 +60,12 @@ NAV = [
     ("network", "key", tr("Réseau & VPN"), NetworkPage),
     ("traffic", "view", tr("Analyse du trafic"), TrafficPage),
     ("threat", "warning", tr("Menaces actives"), ThreatPage),
+    ("fim", "shield", tr("Intégrité système"), FimPage),
+    ("defaultdeny", "shield", tr("Zéro Confiance"), DefaultDenyPage),
     ("pc", "settings", tr("Mon PC"), PcPage),
     ("uninstall", "shield", tr("Désinstallation"), UninstallPage),
     ("guides", "info", tr("Guides"), GuidesPage),
+    ("health", "shield", tr("Santé de la suite"), HealthPage),
     ("settings", "edit", tr("Paramètres"), SettingsPage),
 ]
 
@@ -71,7 +77,7 @@ PAGE_CLASSES = {
     "pc": PcPage, "uninstall": UninstallPage, "terminal": TerminalPage, "guides": GuidesPage,
     "settings": SettingsPage, "patchnote": PatchnotePage,
     "schedule": SchedulePage, "history": HistoryPage, "twofa": TwoFAPage, "realtime": RealtimePage,
-    "updates": UpdatesPage,
+    "updates": UpdatesPage, "fim": FimPage, "defaultdeny": DefaultDenyPage, "health": HealthPage,
 }
 
 # Barre latérale : 4 grandes catégories en sections REPLIABLES. Un sous-élément ouvre sa page ; pour le
@@ -84,6 +90,8 @@ SECTIONS = [
         ("schedule", "schedule", None, "refresh", tr("Planification")),
         ("scan-history", "history", None, "file", tr("Historique")),
         ("quarantine", "quarantine", None, "shield", tr("Quarantaine")),
+        ("fim", "fim", None, "shield", tr("Intégrité système")),
+        ("defaultdeny", "defaultdeny", None, "shield", tr("Zéro Confiance")),
     ]),
     (tr("Réseau"), "key", [
         ("threat", "threat", None, "warning", tr("Menaces actives")),
@@ -104,6 +112,7 @@ SECTIONS = [
         ("web", "web", None, "network", tr("Sites web")),
     ]),
     (tr("Système"), "settings", [
+        ("health", "health", None, "shield", tr("Santé de la suite")),
         ("pc", "pc", None, "settings", tr("Mon PC")),
         ("shred", "shred", None, "edit", tr("Effacement sécurisé")),
         ("uninstall", "uninstall", None, "shield", tr("Désinstallation")),
@@ -266,6 +275,12 @@ class SecuritySuiteApp:
         root.after(1200, self._drain_realtime)
         if self.state.prefs.get("realtime"):          # réactiver si l'utilisateur l'avait laissée active
             root.after(2600, self.start_realtime)
+        import queue as _queue2
+        self._removable_q: "_queue2.Queue" = _queue2.Queue()
+        self._removable_watcher = None
+        root.after(1400, self._drain_removable)
+        if self.state.prefs.get("removable_autoscan", True):   # surveillance USB activée par défaut
+            root.after(3200, self.start_removable_watch)
         try:                                           # nettoyer un ancien exe laissé par une mise à jour
             from ..updater import apply as _ua, service as _us
             _ua.cleanup_old(_us.target_exe())
@@ -308,10 +323,12 @@ class SecuritySuiteApp:
         if self.realtime_running():
             return
         from ..realtime.service import RealtimeService
+        from ..scanner.policy import Policy
         try:
             self._realtime_service = RealtimeService(
                 on_verdict=self._realtime_q.put,
-                prefer_etw=bool(self.state.prefs.get("realtime_etw")), is_admin=self.admin)
+                prefer_etw=bool(self.state.prefs.get("realtime_etw")), is_admin=self.admin,
+                policy=Policy.from_prefs(self.state.prefs.get("default_deny")))
             self._realtime_service.start()
             self.state.set_pref("realtime", True)
             self.notify(tr("Protection temps réel activée ({m}).",
@@ -327,6 +344,57 @@ class SecuritySuiteApp:
             self._realtime_service = None
         self.state.set_pref("realtime", False)
 
+    def default_deny_policy(self):
+        from ..scanner.policy import Policy
+        return Policy.from_prefs(self.state.prefs.get("default_deny"))
+
+    def apply_default_deny(self, policy) -> None:
+        """Enregistre la politique Zéro Confiance et l'applique à la surveillance en cours (à chaud)."""
+        self.state.set_pref("default_deny", policy.to_dict())
+        if self._realtime_service is not None:
+            self._realtime_service.set_policy(policy)
+
+    # --- Disques amovibles (analyse à l'insertion USB) -------------------------------
+    def start_removable_watch(self) -> None:
+        if self._removable_watcher is not None and self._removable_watcher.running:
+            return
+        try:
+            from ..system.removable import RemovableWatcher
+            self._removable_watcher = RemovableWatcher(on_insert=self._removable_q.put)
+            self._removable_watcher.start()
+        except Exception:  # noqa: BLE001 — ne jamais casser l'app si la surveillance USB échoue
+            self._removable_watcher = None
+
+    def stop_removable_watch(self) -> None:
+        if self._removable_watcher is not None:
+            self._removable_watcher.stop()
+            self._removable_watcher = None
+
+    def set_removable_watch(self, enabled: bool) -> None:
+        """Active / désactive la surveillance des périphériques USB (enregistre la préférence)."""
+        self.state.set_pref("removable_autoscan", bool(enabled))
+        if enabled:
+            self.start_removable_watch()
+        else:
+            self.stop_removable_watch()
+
+    def _drain_removable(self) -> None:
+        import queue as _queue
+        try:
+            while True:
+                drive = self._removable_q.get_nowait()
+                name = f"{drive.letter} {drive.label}".strip() if drive.label else drive.letter
+                self.notify(tr("Périphérique amovible détecté : {d}", d=name), "info", page="scan")
+                # Analyse auto si la fenêtre est visible et qu'aucune analyse n'est déjà en cours.
+                page = self.pages.get("scan")
+                if page is not None and not getattr(page, "running", False) and self.root.winfo_viewable():
+                    self.navigate("scan")
+                    page.start_drive(drive.root)
+        except _queue.Empty:
+            pass
+        finally:
+            self.root.after(1500, self._drain_removable)
+
     def _drain_realtime(self) -> None:
         import queue as _queue
         try:
@@ -337,7 +405,9 @@ class SecuritySuiteApp:
                     del self._realtime_log[:len(self._realtime_log) - 1000]
                 if v.alerting:
                     name = v.event.name or (v.event.image.rsplit("\\", 1)[-1] if v.event.image else str(v.event.pid))
-                    self.notify(tr("Programme suspect détecté : {n}", n=name), "danger", page="realtime", system=True)
+                    msg = (tr("Programme non autorisé (Zéro Confiance) : {n}", n=name) if v.denied
+                           else tr("Programme suspect détecté : {n}", n=name))
+                    self.notify(msg, "danger", page="realtime", system=True)
                 page = self.pages.get("realtime")
                 if page is not None and self.current == "realtime":
                     page.push(v)
@@ -454,7 +524,8 @@ class SecuritySuiteApp:
                      lambda: net.guard.stop() if net and net.guard else None,
                      lambda: net.sink.stop() if net and getattr(net, "sink", None) else None,
                      lambda: self.pages["threat"].monitor.stop() if self.pages["threat"].monitor.running else None,
-                     lambda: self._realtime_service.stop() if self._realtime_service else None):
+                     lambda: self._realtime_service.stop() if self._realtime_service else None,
+                     lambda: self.stop_removable_watch()):
             try:
                 stop()
             except Exception:
