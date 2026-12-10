@@ -1,8 +1,9 @@
 """Page « Notes de version » (patchnote) : historique des versions avec un menu déroulant.
 
-Le contenu des notes est en français (données documentaires, non traduites via tr() pour ne pas alourdir
-les catalogues) ; seuls les intitulés de l'interface (titres de sections, étiquettes) passent par tr().
-Chaque version liste ses Ajouts ; les Modifications / Suppressions référencent la version concernée."""
+Le contenu des notes est stocké en français (le français EST la clé i18n) et TRADUIT À L'AFFICHAGE :
+titres de version et puces passent par tr() ; les chaînes sont enregistrées pour l'extracteur dans
+i18n/extract.display_keys() (sinon test_i18n ne les verrait pas). Chaque version liste ses Ajouts ;
+les Modifications / Suppressions référencent la version concernée."""
 
 from __future__ import annotations
 
@@ -227,7 +228,7 @@ class PatchnotePage(tk.Frame):
         head.pack(fill="x", padx=18, pady=(16, 10))
         label(head, tr("Version"), 11, "bold").pack(side="left")
         self.choice = tk.StringVar()
-        values = [f"v{c['version']} — {c['title']}" for c in self._versions]
+        values = [f"v{c['version']} — {tr(c['title'])}" for c in self._versions]
         self.combo = ttk.Combobox(head, textvariable=self.choice, values=values, state="readonly", width=48)
         self.combo.pack(side="left", padx=10)
         self.combo.current(0)
@@ -253,14 +254,14 @@ class PatchnotePage(tk.Frame):
         t = self.text
         t.configure(state="normal")
         t.delete("1.0", "end")
-        t.insert("end", f"v{c['version']} — {c['title']}\n", "h1")
+        t.insert("end", f"v{c['version']} — {tr(c['title'])}\n", "h1")
 
         def section(title: str, items):
             if not items:
                 return
             t.insert("end", title + "\n", "h2")
             for it in items:
-                t.insert("end", "•  " + it + "\n", "body")
+                t.insert("end", "•  " + tr(it) + "\n", "body")
 
         section(tr("Ajouts"), c.get("add"))
         for v, items in c.get("mod", {}).items():

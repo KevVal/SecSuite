@@ -17,6 +17,21 @@ _RESULTS: "queue.Queue[tuple[tk.Misc, Callable, object]]" = queue.Queue()
 _POLLING: set[str] = set()
 
 
+def wheel_notches(accum: float, delta: float, step: float = 120.0) -> tuple[float, int]:
+    """Convertit un delta de molette/pavé tactile en crans entiers.
+
+    Une molette classique envoie delta = ±120 par cran. Un pavé tactile de précision
+    (ordinateur portable) envoie des deltas PLUS PETITS (p. ex. ±40) à chaque micro-geste :
+    l'ancienne formule ``int(delta / 120)`` les tronquait à 0, donc rien ne défilait sans
+    souris. On accumule donc le reliquat entre les événements et on ne défile que lorsque
+    le total franchit un cran. Renvoie (nouvel accumulateur, nombre de crans signés).
+    """
+    accum += delta
+    notches = int(accum / step)   # troncature vers 0 : garde le reste dans l'accumulateur
+    accum -= notches * step
+    return accum, notches
+
+
 def _win_clipboard_text() -> str | None:
     """Lit le texte du presse-papiers via l'API Windows (CF_UNICODETEXT). Repli quand Tk échoue à le récupérer
     (bug connu : `clipboard_get` demande un type que certaines sources, comme les navigateurs, ne fournissent pas)."""
@@ -623,9 +638,16 @@ class ScrollFrame(tk.Frame):
         self.canvas.configure(yscrollcommand=sb.set)
         self.canvas.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        wheel = lambda e: self.canvas.yview_scroll(int(-e.delta / 120), "units")
-        self.bind("<Enter>", lambda e: self.canvas.bind_all("<MouseWheel>", wheel))
+        self._wheel_accum = 0.0
+        # Molette ET pavé tactile : on accumule les petits deltas d'un trackpad de précision.
+        self.bind("<Enter>", lambda e: self.canvas.bind_all("<MouseWheel>", self._on_wheel))
         self.bind("<Leave>", lambda e: self.canvas.unbind_all("<MouseWheel>"))
+
+    def _on_wheel(self, e):
+        self._wheel_accum, notches = wheel_notches(self._wheel_accum, e.delta)
+        if notches:
+            self.canvas.yview_scroll(-notches, "units")
+        return "break"
 
     def scroll_top(self):
         self.canvas.yview_moveto(0)

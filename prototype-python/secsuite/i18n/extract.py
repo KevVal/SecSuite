@@ -109,6 +109,19 @@ def display_keys() -> set[str]:
     keys |= set(health.PROTECTION_LABELS.values())
     from ..ui.pages.health_page import _GLOBAL, _STATUS_PILL
     keys |= {v[0] for v in _GLOBAL.values()} | {v[0] for v in _STATUS_PILL.values()}
+    # Notes de version : titres + puces (français = clé, traduits à l'affichage)
+    from ..ui.pages.patchnote_page import CHANGELOG
+    for c in CHANGELOG:
+        keys.add(c["title"])
+        keys.update(c.get("add", []))
+        for items in c.get("mod", {}).values():
+            keys.update(items)
+        for items in c.get("del", {}).values():
+            keys.update(items)
+        keys.update(c.get("fix", []))
+    # Vérification de licence : texte de divulgation (affiché via tr(variable), 1er lancement + Paramètres)
+    from ..licensing import DISCLOSURE_TEXT
+    keys.add(DISCLOSURE_TEXT)
     return {k.strip() for k in keys if k.strip()}
 
 

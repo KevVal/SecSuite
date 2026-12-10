@@ -1,11 +1,21 @@
+# === Console d'administration & serveur de licences : STRICTEMENT LOCAL, jamais publié ===
+# Tout le backend API, la console admin, la config serveur et la base vivent ici (hors Git).
+admin-local/
+/admin-local/**
+
 # === Secrets / données sensibles (NE JAMAIS versionner) ===
 .env
+.env.*
 .env.local
 *.pem
 *.key
 *.pfx
 *token*
 *secret*
+# Bases de données locales (licences, audit…)
+*.db
+*.sqlite
+*.sqlite3
 # Profils VPN (contiennent une clé privée WireGuard / des identifiants)
 vpn/
 *.ovpn

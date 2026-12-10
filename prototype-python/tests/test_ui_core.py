@@ -5,6 +5,7 @@ import unittest
 from secsuite.ui import theme as T
 from secsuite.ui.notify import DEDUP_S, HISTORY, NotificationCenter, route
 from secsuite.ui.status import Facts, evaluate
+from secsuite.ui.widgets import wheel_notches
 
 
 def _lum(h):
@@ -118,6 +119,47 @@ class PageContractTests(unittest.TestCase):
                 self.assertTrue(
                     callable(getattr(cls, "on_show", None)),
                     f"{cls.__name__} doit définir on_show (appelé par navigate)")
+
+
+class WheelNotchesTests(unittest.TestCase):
+    """Défilement molette ET pavé tactile (trackpad). L'ancien ``int(delta/120)`` tronquait
+    les petits deltas d'un trackpad de précision à 0 → impossible de défiler sans souris."""
+
+    def test_mouse_wheel_one_notch_per_event(self):
+        accum, n = wheel_notches(0.0, 120)
+        self.assertEqual(n, 1)
+        self.assertEqual(accum, 0.0)
+        accum, n = wheel_notches(0.0, -120)
+        self.assertEqual(n, -1)
+
+    def test_trackpad_small_delta_not_lost(self):
+        # Un trackpad envoie ~40 par micro-geste : trois gestes = un cran, rien n'est perdu.
+        accum = 0.0
+        results = []
+        for _ in range(3):
+            accum, n = wheel_notches(accum, 40)
+            results.append(n)
+        self.assertEqual(results, [0, 0, 1])   # l'ancien code aurait donné [0, 0, 0]
+
+    def test_trackpad_accumulates_both_directions(self):
+        accum, n = wheel_notches(0.0, 40)
+        self.assertEqual(n, 0)
+        accum, n = wheel_notches(accum, -40)   # geste inverse : retour à zéro
+        self.assertEqual(n, 0)
+        self.assertAlmostEqual(accum, 0.0)
+
+    def test_large_delta_many_notches(self):
+        accum, n = wheel_notches(0.0, 360)
+        self.assertEqual(n, 3)
+        self.assertEqual(accum, 0.0)
+
+    def test_remainder_carried_over(self):
+        accum, n = wheel_notches(0.0, 100)
+        self.assertEqual(n, 0)
+        self.assertEqual(accum, 100.0)
+        accum, n = wheel_notches(accum, 100)   # 200 cumulés → 1 cran, reste 80
+        self.assertEqual(n, 1)
+        self.assertEqual(accum, 80.0)
 
 
 if __name__ == "__main__":

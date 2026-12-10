@@ -12,6 +12,7 @@ from pathlib import Path
 
 from ..system import autostart, enable_privileges, is_admin, relaunch_as_admin
 from .. import config
+from ..version import __version__
 from . import instance
 from . import theme as T
 from .pages.guides_page import GuidesPage
@@ -44,7 +45,7 @@ from .notify import NotificationCenter, route
 from .status import Facts, evaluate
 from .tray import Tray
 from .widgets import (Dialog, NavItem, NavSection, ShieldBadge, Toast, confirm, install_entry_context_menu, label,
-                      run_in_background)
+                      run_in_background, wheel_notches)
 from .modules.category import ShredView
 from ..i18n import tr
 
@@ -219,8 +220,13 @@ class SecuritySuiteApp:
         nav_canvas.bind("<Configure>", lambda e: (nav_canvas.itemconfigure(nav_win, width=e.width), _nav_layout()))
         # Molette : liée DIRECTEMENT au canvas et à chaque élément de nav (survoler un élément ne doit pas couper
         # le défilement — l'ancienne approche Enter/Leave le coupait dès qu'on passait sur un item).
+        self._nav_wheel_accum = 0.0
+
         def _nav_wheel(ev):
-            nav_canvas.yview_scroll(-1 if ev.delta > 0 else 1, "units")
+            # Accumule les petits deltas d'un pavé tactile (sinon défilement trop brusque).
+            self._nav_wheel_accum, notches = wheel_notches(self._nav_wheel_accum, ev.delta)
+            if notches:
+                nav_canvas.yview_scroll(-notches, "units")
             return "break"
         self._nav_wheel = _nav_wheel
         nav_canvas.bind("<MouseWheel>", _nav_wheel)
@@ -291,6 +297,64 @@ class SecuritySuiteApp:
         except Exception:                              # noqa: BLE001
             pass
         root.after(5000, self._check_updates_startup)   # vérif mises à jour (si configuré + activé)
+        self._start_license_gate()                       # activation (seulement si un serveur est configuré)
+
+    # --- Activation / licence (DIVULGUÉE à l'utilisateur) ----------------------------
+    def _start_license_gate(self) -> None:
+        """Porte d'activation. No-op complet si aucun serveur n'est configuré (build public).
+
+        Fail-open : on ne verrouille QUE sur un statut EXPLICITE « blocked » (dernier connu persistant,
+        confirmé par le serveur). Hors ligne / serveur injoignable n'a jamais d'effet de blocage.
+        """
+        from .. import licensing
+        self._license_lock = None
+        if not licensing.license_url():
+            return
+        # Divulgation unique au 1er lancement (transparence).
+        if not self.state.prefs.get("license_disclosed"):
+            from . import license_ui
+            license_ui.show_disclosure(self.root)
+            self.state.set_pref("license_disclosed", True)
+        self._license_state = licensing.load_state()
+        if licensing.evaluate(self._license_state):
+            self._show_license_lock()
+        self.root.after(5200, self._license_poll)        # 1re vérif en ligne + boucle périodique
+
+    def _show_license_lock(self) -> None:
+        from . import license_ui
+        if self._license_lock is None:
+            self._license_lock = license_ui.LockScreen(self.root, self._license_state, self._license_check)
+
+    def _hide_license_lock(self) -> None:
+        if self._license_lock is not None:
+            self._license_lock.dismiss()
+            self._license_lock = None
+
+    def _license_poll(self) -> None:
+        self._license_check()
+        self.root.after(6 * 3600 * 1000, self._license_poll)   # revérification toutes les 6 h
+
+    def _license_check(self) -> None:
+        """Vérification unique en arrière-plan (fail-open). Met à jour l'écran de blocage si besoin."""
+        from .. import licensing
+        state = self._license_state
+
+        def work():
+            return licensing.run_check(state, __version__)
+
+        def done(res):
+            if isinstance(res, Exception):
+                if self._license_lock is not None:
+                    self._license_lock.set_message(tr("Vérification impossible (hors ligne)."))
+                return
+            self._license_state = res
+            licensing.save_state(res)
+            if licensing.evaluate(res):
+                self._hide_license_lock()      # recréer avec le message/support à jour
+                self._show_license_lock()
+            else:
+                self._hide_license_lock()
+        run_in_background(self.root, work, done)
 
     # --- Mises à jour ----------------------------------------------------------------
     def _check_updates_startup(self) -> None:

@@ -28,6 +28,7 @@ class SettingsPage(tk.Frame):
         self.engines = Card(self, padding=20)
         self.engines.pack(fill="x", pady=(16, 0))
         self._build_startup()
+        self._build_license()
 
         wl = Card(self, padding=0)
         wl.pack(fill="both", expand=True, pady=(16, 0))
@@ -125,6 +126,19 @@ class SettingsPage(tk.Frame):
                   fg=T.WARN).pack(anchor="w", padx=(22, 0))
         label(b, tr("Pour quitter complètement : clic droit sur l'icône du bouclier (près de l'horloge) → Quitter."),
               9, fg=T.MUTED).pack(anchor="w", pady=(6, 0))
+
+    def _build_license(self):
+        """Carte de TRANSPARENCE : affichée uniquement si une vérification de licence est configurée.
+        Elle rappelle, mot pour mot, ce qui est transmis en ligne (rien d'autre n'est collecté)."""
+        from ... import licensing
+        if not licensing.license_url():
+            return
+        card = Card(self, padding=20)
+        card.pack(fill="x", pady=(16, 0))
+        b = card.body
+        label(b, tr("Vérification de licence"), 12, "bold").pack(anchor="w", pady=(0, 8))
+        label(b, tr(licensing.DISCLOSURE_TEXT), 9, fg=T.MUTED, wraplength=900, justify="left",
+              anchor="w").pack(fill="x")
 
     def _admin_task(self, on: bool, then=None):
         """Crée / supprime la tâche planifiée élevée (invite UAC si l'interface n'est pas administrateur)."""
