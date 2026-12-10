@@ -212,6 +212,15 @@ CHANGELOG = [
          "Page « Santé de la suite » : vue d'ensemble de l'état des protections et des composants externes "
          "requis (Npcap, YARA, clés API…), avec un accès direct à la page pour corriger chaque point.",
      ]},
+    {"version": "0.18", "title": "Défilement au pavé tactile et traductions complétées",
+     "add": [
+         "Défilement au pavé tactile (trackpad) partout : barre latérale et contenu des pages. Les pavés de "
+         "précision utilisent un événement distinct de la molette classique, désormais pris en charge.",
+     ],
+     "fix": [
+         "Traductions manquantes corrigées : la page « Santé de la suite » et l'intégralité des notes de version "
+         "s'affichent désormais dans les 8 langues.",
+     ]},
 ]
 
 
