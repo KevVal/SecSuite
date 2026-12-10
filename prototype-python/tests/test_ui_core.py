@@ -5,7 +5,7 @@ import unittest
 from secsuite.ui import theme as T
 from secsuite.ui.notify import DEDUP_S, HISTORY, NotificationCenter, route
 from secsuite.ui.status import Facts, evaluate
-from secsuite.ui.widgets import wheel_notches, _apply_wheel
+from secsuite.ui.widgets import wheel_notches, _apply_wheel, _find_scroll_canvas
 
 
 def _lum(h):
@@ -190,6 +190,36 @@ class ApplyWheelTests(unittest.TestCase):
         _apply_wheel(c, "")          # ne doit pas lever
         _apply_wheel(c, "abc")
         self.assertEqual(c.scrolled, 0)
+
+
+class FindScrollCanvasTests(unittest.TestCase):
+    """Le routage global remonte la hiérarchie des widgets pour trouver la zone scrollable sous le
+    pointeur : c'est ce qui fait défiler le ruban de gauche (pointeur sur un élément plein largeur)."""
+
+    class _W:
+        def __init__(self, master=None):
+            self.master = master
+
+    def test_finds_canvas_on_ancestor(self):
+        canvas = object()
+        region = self._W()
+        region._wheel_canvas = canvas          # la zone (ruban / ScrollFrame) porte le canvas
+        inner = self._W(master=region)
+        item = self._W(master=inner)
+        label = self._W(master=item)           # pointeur posé sur un libellé profond
+        self.assertIs(_find_scroll_canvas(label), canvas)
+
+    def test_nearest_region_wins(self):
+        outer, inner_c = object(), object()
+        outer_region = self._W(); outer_region._wheel_canvas = outer
+        inner_region = self._W(master=outer_region); inner_region._wheel_canvas = inner_c
+        leaf = self._W(master=inner_region)
+        self.assertIs(_find_scroll_canvas(leaf), inner_c)   # la plus proche l'emporte
+
+    def test_none_when_no_region(self):
+        a = self._W(); b = self._W(master=a)
+        self.assertIsNone(_find_scroll_canvas(b))
+        self.assertIsNone(_find_scroll_canvas(None))
 
 
 if __name__ == "__main__":

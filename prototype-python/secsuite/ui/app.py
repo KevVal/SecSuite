@@ -45,7 +45,7 @@ from .notify import NotificationCenter, route
 from .status import Facts, evaluate
 from .tray import Tray
 from .widgets import (Dialog, NavItem, NavSection, ShieldBadge, Toast, confirm, install_entry_context_menu, label,
-                      run_in_background, bind_wheel_area)
+                      run_in_background, register_scroll_region, install_global_wheel)
 from .modules.category import ShredView
 from ..i18n import tr
 
@@ -218,11 +218,10 @@ class SecuritySuiteApp:
                 nav_sb.pack_forget()
         nav_inner.bind("<Configure>", _nav_layout)
         nav_canvas.bind("<Configure>", lambda e: (nav_canvas.itemconfigure(nav_win, width=e.width), _nav_layout()))
-        # Molette ET pavé tactile : on fait défiler le ruban tant que le pointeur le survole, via un
-        # binding « all » lu en delta BRUT côté Tcl (tkinter met event.delta à 0 pour un delta
-        # fractionnaire de trackpad ; et un binding widget-par-widget laissait des angles morts).
-        nav_canvas._wheel_accum = 0.0
-        bind_wheel_area(nav_wrap, nav_canvas)
+        # Molette ET pavé tactile : le ruban est une zone scrollable ; le routage global (installé plus
+        # bas) la fait défiler quand le pointeur la survole, sans dépendre d'Enter/Leave (qui échouaient
+        # sur les éléments pleine largeur de la barre latérale).
+        register_scroll_region(nav_wrap, nav_canvas)
 
         self.nav_items: dict[str, NavItem] = {}
         self._nav_target: dict[str, tuple[str, str | None]] = {}   # nav_id -> (page, onglet)
@@ -250,6 +249,7 @@ class SecuritySuiteApp:
             page.place(x=32, y=26, relwidth=1, relheight=1, width=-64, height=-52)
             self.pages[key] = page
         self.current: str | None = None
+        install_global_wheel(root)   # molette/trackpad : routage unique vers la zone sous le pointeur
         self.navigate("scan")   # ouverture sur Protection (Analyse antivirus)
         # --- Arrière-plan : icône de notification, fermeture = réduction ----------
         self.tray = Tray(root, {"show": self.show, "pc": lambda: self.show("pc"),

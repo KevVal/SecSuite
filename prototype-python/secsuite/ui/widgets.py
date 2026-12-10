@@ -49,18 +49,54 @@ def _apply_wheel(canvas: tk.Misc, delta_str: str) -> None:
         canvas.yview_scroll(-notches, "units")
 
 
-def bind_wheel_area(area: tk.Misc, canvas: tk.Misc) -> None:
-    """Fait défiler `canvas` à la molette/au trackpad tant que le pointeur survole `area`.
+# Classes de widgets qui gèrent EUX-MÊMES la molette (binding de classe Tcl) : on les laisse faire
+# pour ne pas défiler deux fois (le widget natif ET la zone qui l'entoure).
+_NATIVE_WHEEL = {"Treeview", "Listbox", "Text", "TCombobox", "Spinbox"}
 
-    On lie <MouseWheel> sur le tag global « all » pendant le survol (et on le libère à la sortie),
-    plutôt que widget par widget : c'est l'approche qui fonctionne de façon fiable au trackpad
-    (l'événement est capté quel que soit l'enfant sous le pointeur, y compris ceux créés
-    dynamiquement) et qui évite les angles morts de la barre latérale repliable.
+
+def register_scroll_region(region: tk.Misc, canvas: tk.Misc) -> None:
+    """Déclare que tout survol de `region` (ou d'un de ses descendants) fait défiler `canvas`.
+
+    Le routage se fait par position du pointeur (voir install_global_wheel), pas par Enter/Leave :
+    un <Leave> se déclenche aussi quand le pointeur passe du conteneur vers un ENFANT (NotifyInferior),
+    ce qui débindait la molette dès qu'on survolait un élément plein-largeur comme ceux de la barre
+    latérale → aucun défilement. Ici, chaque événement molette retrouve la zone réelle sous le pointeur.
     """
+    region._wheel_canvas = canvas
     canvas._wheel_accum = getattr(canvas, "_wheel_accum", 0.0)
-    cb = area.register(lambda d, c=canvas: _apply_wheel(c, d))
-    area.bind("<Enter>", lambda e: area.tk.call("bind", "all", "<MouseWheel>", cb + " %D"), add="+")
-    area.bind("<Leave>", lambda e: area.tk.call("bind", "all", "<MouseWheel>", ""), add="+")
+
+
+def _find_scroll_canvas(widget) -> "tk.Misc | None":
+    """Remonte la hiérarchie depuis `widget` jusqu'à une zone déclarée scrollable ; renvoie son canvas."""
+    while widget is not None:
+        canvas = getattr(widget, "_wheel_canvas", None)
+        if canvas is not None:
+            return canvas
+        widget = getattr(widget, "master", None)
+    return None
+
+
+def install_global_wheel(root: tk.Misc) -> None:
+    """Installe UN seul binding <MouseWheel> global qui route le défilement vers la zone scrollable
+    réellement sous le pointeur (robuste au trackpad et aux barres latérales repliables)."""
+    def dispatch(delta_str, x, y):
+        try:
+            xi, yi = int(x), int(y)
+        except (TypeError, ValueError):
+            return
+        w = root.winfo_containing(xi, yi)
+        if w is None:
+            return
+        try:
+            if w.winfo_class() in _NATIVE_WHEEL:   # le widget natif défile lui-même : ne pas doubler
+                return
+        except tk.TclError:
+            return
+        canvas = _find_scroll_canvas(w)
+        if canvas is not None:
+            _apply_wheel(canvas, delta_str)
+    cb = root.register(dispatch)
+    root.tk.call("bind", "all", "<MouseWheel>", cb + " %D %X %Y")
 
 
 def _win_clipboard_text() -> str | None:
@@ -669,9 +705,9 @@ class ScrollFrame(tk.Frame):
         self.canvas.configure(yscrollcommand=sb.set)
         self.canvas.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        # Molette ET pavé tactile : défilement tant que le pointeur survole la zone (delta BRUT, cf.
-        # bind_wheel_area — tkinter mettrait event.delta à 0 pour un delta fractionnaire de trackpad).
-        bind_wheel_area(self, self.canvas)
+        # Molette ET pavé tactile : zone déclarée scrollable ; le routage global (install_global_wheel)
+        # fait défiler ce canvas quand le pointeur est au-dessus, sans dépendre d'Enter/Leave.
+        register_scroll_region(self, self.canvas)
 
     def scroll_top(self):
         self.canvas.yview_moveto(0)
