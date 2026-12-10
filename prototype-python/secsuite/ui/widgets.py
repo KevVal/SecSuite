@@ -76,27 +76,56 @@ def _find_scroll_canvas(widget) -> "tk.Misc | None":
     return None
 
 
+def _canvas_under_pointer(root: tk.Misc, x, y) -> "tk.Misc | None":
+    """Zone scrollable sous le pointeur (coords écran), ou None. Ignore les widgets natifs qui gèrent
+    déjà le défilement eux-mêmes (Treeview/Listbox/Text…) pour ne pas défiler deux fois."""
+    try:
+        w = root.winfo_containing(int(x), int(y))
+    except (TypeError, ValueError, tk.TclError):
+        return None
+    if w is None:
+        return None
+    try:
+        if w.winfo_class() in _NATIVE_WHEEL:
+            return None
+    except tk.TclError:
+        return None
+    return _find_scroll_canvas(w)
+
+
 def install_global_wheel(root: tk.Misc) -> None:
-    """Installe UN seul binding <MouseWheel> global qui route le défilement vers la zone scrollable
-    réellement sous le pointeur (robuste au trackpad et aux barres latérales repliables)."""
-    def dispatch(delta_str, x, y):
-        try:
-            xi, yi = int(x), int(y)
-        except (TypeError, ValueError):
-            return
-        w = root.winfo_containing(xi, yi)
-        if w is None:
-            return
-        try:
-            if w.winfo_class() in _NATIVE_WHEEL:   # le widget natif défile lui-même : ne pas doubler
-                return
-        except tk.TclError:
-            return
-        canvas = _find_scroll_canvas(w)
+    """Installe le défilement molette ET pavé tactile, routé vers la zone scrollable réellement sous
+    le pointeur (barre latérale repliable comprise), via un unique binding global.
+
+    Deux événements distincts sous Tk 9 :
+      * <MouseWheel>      : molette classique (delta ±120 par cran) — lecture du delta BRUT.
+      * <TouchpadScroll>  : pavé tactile de PRÉCISION (ce que n'émet PAS <MouseWheel>). On décode
+        (dx, dy) via tk::PreciseScrollDeltas et on défile comme les widgets natifs de Tk 9
+        (throttle 1 événement sur 5 pour une vitesse cohérente avec eux).
+    """
+    def on_wheel(delta_str, x, y):
+        canvas = _canvas_under_pointer(root, x, y)
         if canvas is not None:
             _apply_wheel(canvas, delta_str)
-    cb = root.register(dispatch)
-    root.tk.call("bind", "all", "<MouseWheel>", cb + " %D %X %Y")
+
+    def on_touchpad(serial, d_packed, x, y):
+        try:
+            if int(serial) % 5 != 0:          # même throttle que Treeview/Listbox/Text sous Tk 9
+                return
+            _dx, dy = root.tk.call("tk::PreciseScrollDeltas", d_packed)
+            dy = int(dy)
+        except (tk.TclError, ValueError, TypeError):
+            return
+        if dy == 0:
+            return
+        canvas = _canvas_under_pointer(root, x, y)
+        if canvas is not None:
+            canvas.yview_scroll(-dy, "units")
+
+    cb_wheel = root.register(on_wheel)
+    cb_touch = root.register(on_touchpad)
+    root.tk.call("bind", "all", "<MouseWheel>", cb_wheel + " %D %X %Y")
+    root.tk.call("bind", "all", "<TouchpadScroll>", cb_touch + " %# %D %X %Y")
 
 
 def _win_clipboard_text() -> str | None:
