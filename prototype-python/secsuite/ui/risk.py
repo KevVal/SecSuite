@@ -149,6 +149,12 @@ RISKS = {
     ("auto_vpn", "off"): ("Désactiver le VPN automatique", "medium",
                           "Sur un réseau public, il faudra penser à connecter le VPN vous-même.",
                           "Vous êtes actuellement sur un réseau public."),
+    ("support_report", "on"): ("Générer un rapport de diagnostic", "low",
+                               "Un rapport sur l'état de vos protections, votre version de Windows et les composants "
+                               "installés sera créé pour préparer une demande d'assistance. Il NE contient aucun mot "
+                               "de passe, fichier personnel, e-mail ni identifiant de votre machine (nom, numéro de "
+                               "série). Vous le verrez entièrement avant de décider de l'envoyer : rien n'est transmis "
+                               "automatiquement.", ""),
 }
 
 

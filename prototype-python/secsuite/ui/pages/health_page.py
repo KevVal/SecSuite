@@ -41,8 +41,12 @@ class HealthPage(tk.Frame):
         self.banner_lbl.pack(anchor="w")
         self.banner_sub = label(self.banner.body, "", 10, fg=T.MUTED)
         self.banner_sub.pack(anchor="w", pady=(4, 0))
-        ttk.Button(self.banner.body, text=tr("Actualiser"), style="Ghost.TButton",
-                   command=self.refresh).pack(anchor="w", pady=(10, 0))
+        brow = tk.Frame(self.banner.body, bg=T.SURFACE)
+        brow.pack(anchor="w", pady=(10, 0))
+        ttk.Button(brow, text=tr("Actualiser"), style="Ghost.TButton",
+                   command=self.refresh).pack(side="left")
+        ttk.Button(brow, text=tr("Rapport de diagnostic…"), style="Ghost.TButton",
+                   command=lambda: self.app.navigate("support")).pack(side="left", padx=8)
 
         self.prot_card = Card(self._body, padding=16)
         self.prot_card.pack(fill="x", pady=(0, 12))

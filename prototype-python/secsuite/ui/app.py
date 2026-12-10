@@ -35,6 +35,7 @@ from .pages.realtime_page import RealtimePage
 from .pages.fim_page import FimPage
 from .pages.defaultdeny_page import DefaultDenyPage
 from .pages.health_page import HealthPage
+from .pages.support_page import SupportPage
 from .pages.updates_page import UpdatesPage
 from .pages.vault_page import VaultPage
 from .pages.web_page import WebPage
@@ -66,6 +67,7 @@ NAV = [
     ("uninstall", "shield", tr("Désinstallation"), UninstallPage),
     ("guides", "info", tr("Guides"), GuidesPage),
     ("health", "shield", tr("Santé de la suite"), HealthPage),
+    ("support", "info", tr("Support & assistance"), SupportPage),
     ("settings", "edit", tr("Paramètres"), SettingsPage),
 ]
 
@@ -78,6 +80,7 @@ PAGE_CLASSES = {
     "settings": SettingsPage, "patchnote": PatchnotePage,
     "schedule": SchedulePage, "history": HistoryPage, "twofa": TwoFAPage, "realtime": RealtimePage,
     "updates": UpdatesPage, "fim": FimPage, "defaultdeny": DefaultDenyPage, "health": HealthPage,
+    "support": SupportPage,
 }
 
 # Barre latérale : 4 grandes catégories en sections REPLIABLES. Un sous-élément ouvre sa page ; pour le
@@ -113,6 +116,7 @@ SECTIONS = [
     ]),
     (tr("Système"), "settings", [
         ("health", "health", None, "shield", tr("Santé de la suite")),
+        ("support", "support", None, "info", tr("Support & assistance")),
         ("pc", "pc", None, "settings", tr("Mon PC")),
         ("shred", "shred", None, "edit", tr("Effacement sécurisé")),
         ("uninstall", "uninstall", None, "shield", tr("Désinstallation")),

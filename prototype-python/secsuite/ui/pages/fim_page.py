@@ -76,6 +76,9 @@ class FimPage(tk.Frame):
 
         self._refresh_state()
 
+    def on_show(self, **_):
+        self._refresh_state()
+
     # ------------------------------------------------------------------ état
     def _refresh_state(self) -> None:
         has = monitor.has_baseline()

@@ -93,6 +93,9 @@ class DefaultDenyPage(tk.Frame):
 
         self._refresh()
 
+    def on_show(self, **_):
+        self._refresh()
+
     # ------------------------------------------------------------------ état
     def _refresh(self) -> None:
         pol = self.app.default_deny_policy()

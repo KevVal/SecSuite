@@ -107,5 +107,18 @@ class StatusTests(unittest.TestCase):
         self.assertTrue(st.tooltip.startswith("Security Suite AIO"))
 
 
+class PageContractTests(unittest.TestCase):
+    """navigate() appelle page.on_show() SANS garde : toute page montée doit définir on_show,
+    sinon l'ouvrir depuis la barre latérale lève AttributeError (régression v0.17.0 : fim, defaultdeny)."""
+
+    def test_every_mounted_page_defines_on_show(self):
+        from secsuite.ui.app import PAGE_CLASSES
+        for key, cls in PAGE_CLASSES.items():
+            with self.subTest(page=key):
+                self.assertTrue(
+                    callable(getattr(cls, "on_show", None)),
+                    f"{cls.__name__} doit définir on_show (appelé par navigate)")
+
+
 if __name__ == "__main__":
     unittest.main()
