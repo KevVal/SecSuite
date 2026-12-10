@@ -104,6 +104,11 @@ def display_keys() -> set[str]:
     # Profils de disque (inventory.disk_profile, traduits à l'affichage)
     keys |= {"SSD NVMe", "SSD SATA", "Disque dur (HDD)", "Disque externe", "Externe (USB)", "2,5 pouces",
              "3,5 pouces", "Inconnu", "NVMe (PCIe)", "RAID (Intel RST / contrôleur)", "(probable)"}
+    # Santé de la suite : libellés des protections + bandeau global + pastilles d'état (tr(variable))
+    from ..system import health
+    keys |= set(health.PROTECTION_LABELS.values())
+    from ..ui.pages.health_page import _GLOBAL, _STATUS_PILL
+    keys |= {v[0] for v in _GLOBAL.values()} | {v[0] for v in _STATUS_PILL.values()}
     return {k.strip() for k in keys if k.strip()}
 
 

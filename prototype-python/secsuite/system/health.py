@@ -13,6 +13,18 @@ from ..i18n import tr
 
 LEVELS = ("ok", "info", "warn", "danger")
 
+# Libellés des protections : français dans les données, traduits à l'affichage (tr(it.label)).
+# Déclarés ici pour que i18n/extract.display_keys les récolte (sinon absents des catalogues).
+PROTECTION_LABELS = {
+    "realtime": "Protection en temps réel",
+    "threat": "Surveillance des menaces réseau",
+    "updates": "Mises à jour automatiques",
+    "fim": "Intégrité système",
+    "defaultdeny": "Zéro Confiance",
+    "removable": "Surveillance USB",
+    "schedule": "Analyses planifiées",
+}
+
 
 def worse(a: str, b: str) -> str:
     return a if LEVELS.index(a) >= LEVELS.index(b) else b
@@ -40,56 +52,58 @@ class HealthItem:
     nav: str = ""       # clé de page à ouvrir pour agir (facultatif)
 
 
-def _recommended(key: str, label: str, on: bool, nav: str, when_off: str,
-                 off_detail: str, on_detail: str = "Activé.", off_status: str = "warn") -> HealthItem:
-    """Protection RECOMMANDÉE active : on → ok, off → `off_status` (warn par défaut)."""
+def _recommended(key: str, label: str, on: bool, nav: str,
+                 off_detail: str, on_detail: str, off_status: str = "warn") -> HealthItem:
+    """Protection RECOMMANDÉE active : on → ok, off → `off_status` (warn par défaut).
+    `off_detail` / `on_detail` sont déjà traduits par l'appelant (tr("…") au point d'appel,
+    afin que l'extracteur i18n récolte les littéraux)."""
     if on:
-        return HealthItem(key, label, "ok", tr(on_detail), nav)
-    return HealthItem(key, label, off_status, tr(off_detail), nav)
+        return HealthItem(key, label, "ok", on_detail, nav)
+    return HealthItem(key, label, off_status, off_detail, nav)
 
 
 def evaluate_protections(f: HealthFacts) -> "list[HealthItem]":
     items: list[HealthItem] = []
 
     items.append(_recommended(
-        "realtime", "Protection en temps réel", f.realtime, "realtime",
-        "warn", "Désactivée : les nouveaux programmes ne sont pas analysés à leur démarrage.",
-        "Active : chaque nouveau programme est analysé."))
+        "realtime", PROTECTION_LABELS["realtime"], f.realtime, "realtime",
+        tr("Désactivée : les nouveaux programmes ne sont pas analysés à leur démarrage."),
+        tr("Active : chaque nouveau programme est analysé.")))
 
     items.append(_recommended(
-        "threat", "Surveillance des menaces réseau", f.threat_monitor, "threat",
-        "warn", "Désactivée : les attaques réseau ne sont plus détectées.",
-        "Active : le trafic entrant est surveillé."))
+        "threat", PROTECTION_LABELS["threat"], f.threat_monitor, "threat",
+        tr("Désactivée : les attaques réseau ne sont plus détectées."),
+        tr("Active : le trafic entrant est surveillé.")))
 
     # Mises à jour : non configuré (info) < disponible (warn) < désactivé (warn) < à jour (ok).
     if not f.auto_update_configured:
-        items.append(HealthItem("updates", "Mises à jour automatiques", "info",
+        items.append(HealthItem("updates", PROTECTION_LABELS["updates"], "info",
                                 tr("Non configurées pour cette installation."), "updates"))
     elif f.updates_available:
-        items.append(HealthItem("updates", "Mises à jour automatiques", "warn",
+        items.append(HealthItem("updates", PROTECTION_LABELS["updates"], "warn",
                                 tr("Une mise à jour est disponible : installez-la."), "updates"))
     elif f.auto_update_enabled:
-        items.append(HealthItem("updates", "Mises à jour automatiques", "ok",
+        items.append(HealthItem("updates", PROTECTION_LABELS["updates"], "ok",
                                 tr("Activées : vous recevez les correctifs."), "updates"))
     else:
-        items.append(HealthItem("updates", "Mises à jour automatiques", "warn",
+        items.append(HealthItem("updates", PROTECTION_LABELS["updates"], "warn",
                                 tr("Désactivées : vous pourriez manquer des correctifs de sécurité."), "updates"))
 
     # Protections OPTIONNELLES : désactivé n'est pas un problème (info), activé = ok.
-    items.append(HealthItem("fim", "Intégrité système",
+    items.append(HealthItem("fim", PROTECTION_LABELS["fim"],
                             "ok" if f.fim_baseline else "info",
                             tr("Référence établie.") if f.fim_baseline
                             else tr("Aucune référence : établissez-la pour détecter les altérations."), "fim"))
-    items.append(HealthItem("defaultdeny", "Zéro Confiance",
+    items.append(HealthItem("defaultdeny", PROTECTION_LABELS["defaultdeny"],
                             "ok" if f.default_deny else "info",
                             tr("Actif : seuls les programmes de confiance sont autorisés.") if f.default_deny
                             else tr("Désactivé (mode avancé)."), "defaultdeny"))
-    items.append(HealthItem("removable", "Surveillance USB",
+    items.append(HealthItem("removable", PROTECTION_LABELS["removable"],
                             "ok" if f.removable_autoscan else "info",
                             tr("Active : les périphériques sont analysés à l'insertion.") if f.removable_autoscan
                             else tr("Désactivée : les périphériques USB ne sont pas analysés automatiquement."),
                             "scan"))
-    items.append(HealthItem("schedule", "Analyses planifiées",
+    items.append(HealthItem("schedule", PROTECTION_LABELS["schedule"],
                             "ok" if f.schedule_enabled else "info",
                             tr("Activées.") if f.schedule_enabled
                             else tr("Désactivées : aucune analyse automatique programmée."), "schedule"))
