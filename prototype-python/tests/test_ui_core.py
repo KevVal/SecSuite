@@ -5,7 +5,7 @@ import unittest
 from secsuite.ui import theme as T
 from secsuite.ui.notify import DEDUP_S, HISTORY, NotificationCenter, route
 from secsuite.ui.status import Facts, evaluate
-from secsuite.ui.widgets import wheel_notches
+from secsuite.ui.widgets import wheel_notches, _apply_wheel
 
 
 def _lum(h):
@@ -160,6 +160,36 @@ class WheelNotchesTests(unittest.TestCase):
         accum, n = wheel_notches(accum, 100)   # 200 cumulés → 1 cran, reste 80
         self.assertEqual(n, 1)
         self.assertEqual(accum, 80.0)
+
+
+class ApplyWheelTests(unittest.TestCase):
+    """_apply_wheel lit le delta BRUT (chaîne %D) : indispensable car tkinter met event.delta
+    à 0 pour un delta FRACTIONNAIRE de pavé tactile → c'était la vraie cause du « pas de scroll »."""
+
+    class _FakeCanvas:
+        def __init__(self):
+            self.scrolled = 0
+        def yview_scroll(self, n, what):
+            self.scrolled += n
+
+    def test_fractional_delta_string_scrolls(self):
+        # Un trackpad haute résolution envoie p. ex. "7.5" : float(...) fonctionne, getint aurait donné 0.
+        c = self._FakeCanvas()
+        for _ in range(16):
+            _apply_wheel(c, "7.5")      # 16 × 7,5 = 120 → 1 cran
+        self.assertEqual(c.scrolled, -1)
+
+    def test_integer_wheel_delta_string(self):
+        c = self._FakeCanvas()
+        _apply_wheel(c, "120")
+        _apply_wheel(c, "-240")
+        self.assertEqual(c.scrolled, -1 + 2)   # +120 → -1 ; -240 → +2
+
+    def test_garbage_delta_ignored(self):
+        c = self._FakeCanvas()
+        _apply_wheel(c, "")          # ne doit pas lever
+        _apply_wheel(c, "abc")
+        self.assertEqual(c.scrolled, 0)
 
 
 if __name__ == "__main__":

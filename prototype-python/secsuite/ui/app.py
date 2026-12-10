@@ -45,7 +45,7 @@ from .notify import NotificationCenter, route
 from .status import Facts, evaluate
 from .tray import Tray
 from .widgets import (Dialog, NavItem, NavSection, ShieldBadge, Toast, confirm, install_entry_context_menu, label,
-                      run_in_background, wheel_notches)
+                      run_in_background, bind_wheel)
 from .modules.category import ShredView
 from ..i18n import tr
 
@@ -218,18 +218,11 @@ class SecuritySuiteApp:
                 nav_sb.pack_forget()
         nav_inner.bind("<Configure>", _nav_layout)
         nav_canvas.bind("<Configure>", lambda e: (nav_canvas.itemconfigure(nav_win, width=e.width), _nav_layout()))
-        # Molette : liée DIRECTEMENT au canvas et à chaque élément de nav (survoler un élément ne doit pas couper
-        # le défilement — l'ancienne approche Enter/Leave le coupait dès qu'on passait sur un item).
-        self._nav_wheel_accum = 0.0
-
-        def _nav_wheel(ev):
-            # Accumule les petits deltas d'un pavé tactile (sinon défilement trop brusque).
-            self._nav_wheel_accum, notches = wheel_notches(self._nav_wheel_accum, ev.delta)
-            if notches:
-                nav_canvas.yview_scroll(-notches, "units")
-            return "break"
-        self._nav_wheel = _nav_wheel
-        nav_canvas.bind("<MouseWheel>", _nav_wheel)
+        # Molette ET pavé tactile : liée DIRECTEMENT au canvas et à chaque élément de nav (survoler un élément
+        # ne doit pas couper le défilement). Lecture du delta BRUT (%D) côté Tcl : tkinter met event.delta à 0
+        # pour un delta fractionnaire de trackpad, donc un handler Python classique ne défilerait jamais.
+        nav_canvas._wheel_accum = 0.0
+        bind_wheel(nav_canvas, nav_canvas)
 
         self.nav_items: dict[str, NavItem] = {}
         self._nav_target: dict[str, tuple[str, str | None]] = {}   # nav_id -> (page, onglet)
@@ -245,7 +238,7 @@ class SecuritySuiteApp:
                 self._nav_section[nav_id] = section
         # Molette sur toute la nav (canvas + chaque section/élément et leurs libellés).
         def _bind_wheel(w):
-            w.bind("<MouseWheel>", self._nav_wheel)
+            bind_wheel(w, nav_canvas)
             for child in w.winfo_children():
                 _bind_wheel(child)
         _bind_wheel(nav_inner)

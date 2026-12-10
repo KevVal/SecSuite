@@ -21,15 +21,39 @@ def wheel_notches(accum: float, delta: float, step: float = 120.0) -> tuple[floa
     """Convertit un delta de molette/pavé tactile en crans entiers.
 
     Une molette classique envoie delta = ±120 par cran. Un pavé tactile de précision
-    (ordinateur portable) envoie des deltas PLUS PETITS (p. ex. ±40) à chaque micro-geste :
-    l'ancienne formule ``int(delta / 120)`` les tronquait à 0, donc rien ne défilait sans
-    souris. On accumule donc le reliquat entre les événements et on ne défile que lorsque
-    le total franchit un cran. Renvoie (nouvel accumulateur, nombre de crans signés).
+    (ordinateur portable) envoie des deltas PLUS PETITS et parfois FRACTIONNAIRES à chaque
+    micro-geste : l'ancienne formule ``int(delta / 120)`` les tronquait à 0, donc rien ne
+    défilait sans souris. On accumule donc le reliquat entre les événements et on ne défile
+    que lorsque le total franchit un cran. Renvoie (nouvel accumulateur, nombre de crans signés).
     """
     accum += delta
     notches = int(accum / step)   # troncature vers 0 : garde le reste dans l'accumulateur
     accum -= notches * step
     return accum, notches
+
+
+def _apply_wheel(canvas: tk.Misc, delta_str: str) -> None:
+    """Fait défiler `canvas` d'après le delta BRUT (%D) d'un <MouseWheel>, lu côté Tcl.
+
+    On lit la CHAÎNE brute (et non `event.delta`) car tkinter convertit %D via ``getint()`` et
+    met ``delta = 0`` dès que le delta est FRACTIONNAIRE — ce que fait un pavé tactile haute
+    résolution sous Tk 9. Résultat : sans cette lecture brute, aucun défilement au trackpad.
+    """
+    try:
+        delta = float(delta_str)
+    except (TypeError, ValueError):
+        return
+    accum, notches = wheel_notches(getattr(canvas, "_wheel_accum", 0.0), delta)
+    canvas._wheel_accum = accum
+    if notches:
+        canvas.yview_scroll(-notches, "units")
+
+
+def bind_wheel(widget: tk.Misc, canvas: tk.Misc) -> None:
+    """Lie <MouseWheel> sur `widget` pour défiler `canvas`, en lisant le delta BRUT (trackpad OK)."""
+    canvas._wheel_accum = getattr(canvas, "_wheel_accum", 0.0)
+    cb = widget.register(lambda d, c=canvas: _apply_wheel(c, d))
+    widget.tk.call("bind", widget._w, "<MouseWheel>", cb + " %D")
 
 
 def _win_clipboard_text() -> str | None:
@@ -638,16 +662,12 @@ class ScrollFrame(tk.Frame):
         self.canvas.configure(yscrollcommand=sb.set)
         self.canvas.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        self._wheel_accum = 0.0
-        # Molette ET pavé tactile : on accumule les petits deltas d'un trackpad de précision.
-        self.bind("<Enter>", lambda e: self.canvas.bind_all("<MouseWheel>", self._on_wheel))
-        self.bind("<Leave>", lambda e: self.canvas.unbind_all("<MouseWheel>"))
-
-    def _on_wheel(self, e):
-        self._wheel_accum, notches = wheel_notches(self._wheel_accum, e.delta)
-        if notches:
-            self.canvas.yview_scroll(-notches, "units")
-        return "break"
+        self.canvas._wheel_accum = 0.0
+        # Molette ET pavé tactile : binding Tcl sur « all » pendant le survol, lecture du delta BRUT (%D)
+        # (tkinter mettrait event.delta à 0 pour un delta fractionnaire de trackpad → aucun défilement).
+        self._wheel_cb = self.register(lambda d: _apply_wheel(self.canvas, d))
+        self.bind("<Enter>", lambda e: self.tk.call("bind", "all", "<MouseWheel>", self._wheel_cb + " %D"))
+        self.bind("<Leave>", lambda e: self.tk.call("bind", "all", "<MouseWheel>", ""))
 
     def scroll_top(self):
         self.canvas.yview_moveto(0)
