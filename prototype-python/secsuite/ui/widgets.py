@@ -49,11 +49,18 @@ def _apply_wheel(canvas: tk.Misc, delta_str: str) -> None:
         canvas.yview_scroll(-notches, "units")
 
 
-def bind_wheel(widget: tk.Misc, canvas: tk.Misc) -> None:
-    """Lie <MouseWheel> sur `widget` pour défiler `canvas`, en lisant le delta BRUT (trackpad OK)."""
+def bind_wheel_area(area: tk.Misc, canvas: tk.Misc) -> None:
+    """Fait défiler `canvas` à la molette/au trackpad tant que le pointeur survole `area`.
+
+    On lie <MouseWheel> sur le tag global « all » pendant le survol (et on le libère à la sortie),
+    plutôt que widget par widget : c'est l'approche qui fonctionne de façon fiable au trackpad
+    (l'événement est capté quel que soit l'enfant sous le pointeur, y compris ceux créés
+    dynamiquement) et qui évite les angles morts de la barre latérale repliable.
+    """
     canvas._wheel_accum = getattr(canvas, "_wheel_accum", 0.0)
-    cb = widget.register(lambda d, c=canvas: _apply_wheel(c, d))
-    widget.tk.call("bind", widget._w, "<MouseWheel>", cb + " %D")
+    cb = area.register(lambda d, c=canvas: _apply_wheel(c, d))
+    area.bind("<Enter>", lambda e: area.tk.call("bind", "all", "<MouseWheel>", cb + " %D"), add="+")
+    area.bind("<Leave>", lambda e: area.tk.call("bind", "all", "<MouseWheel>", ""), add="+")
 
 
 def _win_clipboard_text() -> str | None:
@@ -662,12 +669,9 @@ class ScrollFrame(tk.Frame):
         self.canvas.configure(yscrollcommand=sb.set)
         self.canvas.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        self.canvas._wheel_accum = 0.0
-        # Molette ET pavé tactile : binding Tcl sur « all » pendant le survol, lecture du delta BRUT (%D)
-        # (tkinter mettrait event.delta à 0 pour un delta fractionnaire de trackpad → aucun défilement).
-        self._wheel_cb = self.register(lambda d: _apply_wheel(self.canvas, d))
-        self.bind("<Enter>", lambda e: self.tk.call("bind", "all", "<MouseWheel>", self._wheel_cb + " %D"))
-        self.bind("<Leave>", lambda e: self.tk.call("bind", "all", "<MouseWheel>", ""))
+        # Molette ET pavé tactile : défilement tant que le pointeur survole la zone (delta BRUT, cf.
+        # bind_wheel_area — tkinter mettrait event.delta à 0 pour un delta fractionnaire de trackpad).
+        bind_wheel_area(self, self.canvas)
 
     def scroll_top(self):
         self.canvas.yview_moveto(0)

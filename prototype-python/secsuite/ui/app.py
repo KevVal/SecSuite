@@ -45,7 +45,7 @@ from .notify import NotificationCenter, route
 from .status import Facts, evaluate
 from .tray import Tray
 from .widgets import (Dialog, NavItem, NavSection, ShieldBadge, Toast, confirm, install_entry_context_menu, label,
-                      run_in_background, bind_wheel)
+                      run_in_background, bind_wheel_area)
 from .modules.category import ShredView
 from ..i18n import tr
 
@@ -218,11 +218,11 @@ class SecuritySuiteApp:
                 nav_sb.pack_forget()
         nav_inner.bind("<Configure>", _nav_layout)
         nav_canvas.bind("<Configure>", lambda e: (nav_canvas.itemconfigure(nav_win, width=e.width), _nav_layout()))
-        # Molette ET pavé tactile : liée DIRECTEMENT au canvas et à chaque élément de nav (survoler un élément
-        # ne doit pas couper le défilement). Lecture du delta BRUT (%D) côté Tcl : tkinter met event.delta à 0
-        # pour un delta fractionnaire de trackpad, donc un handler Python classique ne défilerait jamais.
+        # Molette ET pavé tactile : on fait défiler le ruban tant que le pointeur le survole, via un
+        # binding « all » lu en delta BRUT côté Tcl (tkinter met event.delta à 0 pour un delta
+        # fractionnaire de trackpad ; et un binding widget-par-widget laissait des angles morts).
         nav_canvas._wheel_accum = 0.0
-        bind_wheel(nav_canvas, nav_canvas)
+        bind_wheel_area(nav_wrap, nav_canvas)
 
         self.nav_items: dict[str, NavItem] = {}
         self._nav_target: dict[str, tuple[str, str | None]] = {}   # nav_id -> (page, onglet)
@@ -236,12 +236,6 @@ class SecuritySuiteApp:
                 self.nav_items[nav_id] = item
                 self._nav_target[nav_id] = (page_key, tab)
                 self._nav_section[nav_id] = section
-        # Molette sur toute la nav (canvas + chaque section/élément et leurs libellés).
-        def _bind_wheel(w):
-            bind_wheel(w, nav_canvas)
-            for child in w.winfo_children():
-                _bind_wheel(child)
-        _bind_wheel(nav_inner)
         # L'« Historique » reste masqué tant qu'aucune analyse n'a été effectuée (apparaît au 1er rapport).
         from ..scanner import history as _history
         if not _history.has_any(config.reports_dir()):
